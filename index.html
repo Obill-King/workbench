@@ -3752,8 +3752,29 @@ function mergeSpend(base,inc){inc=inc||{};Object.keys(inc).forEach(function(m){b
 function doExport(){
   var data={type:'全能生活台',version:3,exportedAt:new Date().toISOString(),
     tasks:S.tasks,fit:S.fit,bar:S.bar,meta:S.meta,fun:S.fun,spend:S.spend,fmeta:S.fmeta,txns:S.txns,goals:S.goals,reviews:S.reviews,bg:S.bg,fakaoLink:S.fakaoLink,eng:S.eng,body:S.body,notes:S.notes,noteDel:S.noteDel};
-  var blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
-  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='全能生活台-备份-'+new Date().toISOString().slice(0,10).replace(/-/g,'')+'.json';a.click();toast('已导出全部');
+  var json=JSON.stringify(data,null,2);
+  var fname='全能生活台-备份-'+new Date().toISOString().slice(0,10).replace(/-/g,'')+'.json';
+  var blob=new Blob([json],{type:'application/json'});
+  /* v2.62：iOS/安卓优先用系统分享菜单——能明确选「存储到文件」、并能看到分享面板结果；
+     不支持 Web Share files 的浏览器（如微信内置）回退到传统下载。 */
+  try{
+    if(navigator.share&&navigator.canShare&&typeof File==='function'){
+      var file=new File([json],fname,{type:'application/json'});
+      if(navigator.canShare({files:[file]})){
+        navigator.share({files:[file],title:'全能生活台备份',text:fname})
+          .then(function(){toast('✅ 备份已通过系统分享送出，选「存储到文件」即存进 iPhone「文件」App');})
+          .catch(function(err){if(!err||err.name!=='AbortError')fallbackDownload(blob,fname);});
+        return;
+      }
+    }
+  }catch(_e){}
+  fallbackDownload(blob,fname);
+}
+/* 传统下载兜底：带明确文件名与查找路径提示（微信内置浏览器另提示用 Safari 打开） */
+function fallbackDownload(blob,fname){
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fname;a.click();
+  if(/MicroMessenger/i.test(navigator.userAgent))toast('已生成备份文件；微信内若没反应，点右上角「···」→ 用 Safari 打开本页再导出');
+  else toast('已开始下载 '+fname+'：iPhone 请到 Safari 下载项 /「文件」App 的「下载」中查找');
 }
 document.getElementById('btnExport').onclick=function(){
   var empty=(!S.tasks.length&&!S.txns.length&&!S.notes.length&&!S.fit.length&&!S.bar.length&&!S.goals.length&&!S.reviews.length&&!Object.keys(S.spend||{}).length);
@@ -3860,7 +3881,7 @@ function switchTab(name){
 document.querySelectorAll('.sidebar button.nav').forEach(function(b){if(!b.dataset.tab)return;b.onclick=function(){switchTab(b.dataset.tab);};});
 function renderAll(){rebuildCatColors();renderOverview();renderTasks();renderFit();renderFun();renderFin();renderRest();renderGoal();renderFakao();renderEng();renderFakaoCheckin();renderCalendar();renderWxDate();renderNotes();}
 /* 版本号：每次发布改动后在此 +0.1，便于核对 Chrome 是否为最新版 */
-var APP_VER='2.61';
+var APP_VER='2.62';
 var _av=document.getElementById('appVer');if(_av)_av.textContent='v'+APP_VER;
 /* 清理已弃用的习惯打卡旧数据（v1.28 起不再使用，仅清孤立 key，不影响任何功能） */
 try{localStorage.removeItem('wb_hab_habits');localStorage.removeItem('wb_hab_seeded');}catch(e){}
