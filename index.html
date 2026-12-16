@@ -1420,6 +1420,28 @@ function applyNoteDeletions(cloudNoteDel,skipIds){
    退化为 proposed[txns]=云端（整段覆盖）——本机独有记录会因此静默丢失。
    这里显式按「id 数组」处理，坏记录只单独保留、不再毒化整段合并（v2.37 修复）。 */
 var ID_ARRAY_KEYS={'tasks':1,'fit':1,'bar':1,'txns':1,'goals':1,'reviews':1,'notes':1};
+/* v2.68：积分对象 fun 专用合并。fun 是对象（非 id 数组），旧逻辑在 computeSync 里被整段覆盖、
+   在 mergeSnapshots 里被本机整段覆盖 —— 两端各自 earn 的积分/流水会互相吞掉（吃药完成 +5 但流水消失）。
+   现在：points 取两端最大；rewards 按 id 合并；log 按 id（无 id 则按 日期|原因|分值）去重合并，本机在前、云端补缺。 */
+function mergeFunObj(local,cloud){
+  local=local||{};cloud=cloud||{};
+  var out={};
+  Object.keys(cloud).forEach(function(k){out[k]=cloud[k];});
+  Object.keys(local).forEach(function(k){out[k]=local[k];});   /* 标量字段本机优先 */
+  out.points=Math.max(+local.points||0,+cloud.points||0);
+  var rmap={};out.rewards=[];
+  (local.rewards||[]).concat(cloud.rewards||[]).forEach(function(r){
+    var key=(r&&r.id!=null)?('id:'+r.id):('n:'+((r&&r.name)||''));
+    if(rmap[key])return;rmap[key]=1;out.rewards.push(r);
+  });
+  var lmap={};out.log=[];
+  function lkey(l){
+    if(l&&l.id!=null)return 'id:'+l.id;
+    return 'k:'+((l&&l.date)||'')+'|'+((l&&l.reason)||'')+'|'+(l&&l.delta);
+  }
+  (local.log||[]).concat(cloud.log||[]).forEach(function(l){var k=lkey(l);if(lmap[k])return;lmap[k]=1;out.log.push(l);});
+  return out;
+}
 function computeSync(base,inc){
   var proposed={},conflicts=[],added=0,addedBy={};
   SYNC_KEYS.forEach(function(k){
@@ -1436,6 +1458,9 @@ function computeSync(base,inc){
     }else if(ID_ARRAY_KEYS[k]){
       /* 一侧非数组：保留本机，绝不整段用云端覆盖（防毒化丢数据） */
       proposed[k]=loc;
+    }else if(k==='fun'){
+      /* v2.68：积分/流水按 id 合并，绝不整段覆盖——否则本机新赚的分和流水被云端旧版吞掉 */
+      proposed.fun=mergeFunObj(loc,rem);
     }else{
       proposed[k]=rem;
     }
@@ -1665,6 +1690,9 @@ function mergeSnapshots(base,inc){
     }else if(ID_ARRAY_KEYS[k]){
       /* 一侧非数组：保留本机（inc），绝不整段用云端覆盖 */
       m[k]=c;
+    }else if(k==='fun'){
+      /* v2.68：上传时也合并积分/流水（inc=本机为底，补云端缺），避免用旧本机整段冲掉云端新流水 */
+      m[k]=mergeFunObj(c,b);
     }else if(k in base){
       m[k]=(c!==undefined)?c:base[k];
     }else{ m[k]=c; }
@@ -3080,7 +3108,12 @@ function renderFun(){
       '<button class="btn" data-editrw="'+r.id+'">编辑</button>'+
       '<button class="del" data-delrw="'+r.id+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></span></div>';
   }).join('');
-  var log=S.fun.log.slice().sort(function(a,b){return a.date<b.date?1:-1;}).slice(0,20);
+  /* v2.68：流水按日期降序、同日按写入先后倒序（后赚的排前面）。
+     旧比较器对同日返回 -1，会把同日顺序反转（早上吃的药被压到末尾），且 slice(0,20) 会把当天流水截断。 */
+  var log=S.fun.log.map(function(l,i){return {l:l,i:i};}).sort(function(a,b){
+    if(a.l.date!==b.l.date)return a.l.date<b.l.date?1:-1;
+    return b.i-a.i;   /* 同日：数组末尾（后写入）排前面 */
+  }).map(function(x){return x.l;});
   if(log.length){
     document.getElementById('funLog').innerHTML=log.map(function(l){return '<div class="logrow"><span class="lv '+(l.delta>=0?'pos':'neg')+'">'+(l.delta>=0?'+':'')+l.delta+'</span><span>'+l.reason+'</span><span class="lt">'+l.date+'</span><button class="del" data-dellog="'+l.id+'" title="删除并回退该积分"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>';}).join('');
   }else{
@@ -3112,7 +3145,7 @@ function checkAutoReset(){
   if(due){ S.fun.log=[]; S.fun.points=0; S.fun.lastReset=today; persist(); renderFun(); toast('已按设置自动清零积分'); }
 }
 document.getElementById('rewardList').addEventListener('click',function(e){
-  var b=e.target.closest('[data-rw]');if(b){var id=b.dataset.rw;var r=S.fun.rewards.find(function(x){return x.id===id;});if(r&&S.fun.points>=r.cost){showModal('兑换确认','确定用 '+r.cost+' 积分兑换「'+r.name+'」吗？',function(){S.fun.points-=r.cost;S.fun.log.push({date:todayStr(),reason:'兑换：'+r.name,delta:-r.cost});persist();renderFun();toast('已兑换');});}return;}
+  var b=e.target.closest('[data-rw]');if(b){var id=b.dataset.rw;var r=S.fun.rewards.find(function(x){return x.id===id;});if(r&&S.fun.points>=r.cost){showModal('兑换确认','确定用 '+r.cost+' 积分兑换「'+r.name+'」吗？',function(){S.fun.points-=r.cost;S.fun.log.push({id:uid(),date:todayStr(),reason:'兑换：'+r.name,delta:-r.cost});persist();renderFun();toast('已兑换');});}return;}
   var ed=e.target.closest('[data-editrw]');if(ed){var rid=ed.dataset.editrw;openRwEdit(rid);return;}
   var d=e.target.closest('[data-delrw]');if(d){var id2=d.dataset.delrw;S.fun.rewards=S.fun.rewards.filter(function(x){return x.id!==id2;});persist();renderFun();}
 });
@@ -3924,7 +3957,7 @@ function switchTab(name){
 document.querySelectorAll('.sidebar button.nav').forEach(function(b){if(!b.dataset.tab)return;b.onclick=function(){switchTab(b.dataset.tab);};});
 function renderAll(){rebuildCatColors();renderOverview();renderTasks();renderFit();renderFun();renderFin();renderRest();renderGoal();renderFakao();renderEng();renderFakaoCheckin();renderCalendar();renderWxDate();renderNotes();}
 /* 版本号：每次发布改动后在此 +0.1，便于核对 Chrome 是否为最新版 */
-var APP_VER='2.67';
+var APP_VER='2.68';
 var _av=document.getElementById('appVer');if(_av)_av.textContent='v'+APP_VER;
 /* 清理已弃用的习惯打卡旧数据（v1.28 起不再使用，仅清孤立 key，不影响任何功能） */
 try{localStorage.removeItem('wb_hab_habits');localStorage.removeItem('wb_hab_seeded');}catch(e){}
