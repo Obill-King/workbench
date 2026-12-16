@@ -111,6 +111,21 @@ select option{background:#fff;color:var(--text);}
 .row{display:flex;gap:10px;flex-wrap:wrap;}
 .row>.field{min-width:0;}
 .row>*{flex:1;}
+/* v2.69：记账筛选行按钮与下拉框底边对齐（修复「导出本月」偏高） */
+.fin-filter{align-items:flex-end;}
+.fin-filter>.field{margin-bottom:0;}
+.fin-filter>.btn{height:40px;box-sizing:border-box;}
+.fin-filter>#txnSum,.fin-filter>#rangeHint{line-height:40px;align-self:flex-end;}
+@media(max-width:1024px){.fin-filter>.btn{height:44px;}.fin-filter>#txnSum,.fin-filter>#rangeHint{line-height:44px;}}
+/* v2.69：日期范围统计面板 */
+.range-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(106px,1fr));gap:10px;margin-bottom:12px;}
+.range-stat{background:var(--bg);border-radius:11px;padding:10px 12px;}
+.range-stat b{font-size:19px;display:block;color:var(--primary);}
+.range-stat span{font-size:12px;color:var(--muted);}
+.range-cats{display:flex;gap:8px;flex-wrap:wrap;}
+.range-cat{display:inline-flex;align-items:center;gap:6px;background:var(--bg);border-radius:9px;padding:6px 10px;font-size:13px;}
+.range-cat b{font-variant-numeric:tabular-nums;}
+.range-hint{font-size:12px;color:var(--muted);margin:0 0 10px;}
 /* 新增待办：可选字段字号正常，仅 PC 端长度收窄 */
 .field.optional label{font-size:12px;}
 .field.optional input{padding:8px 10px;}
@@ -834,7 +849,18 @@ svg.chart{width:100%;height:auto;display:block;}
       </div>
       <div class="card full" data-page-node-id="2Hgjut1A9wL6ethFAR8cDD">
         <h3 data-page-node-id="PFhbCOMl00c9FiBDMnjBEk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-page-node-id="RIab65TiMwTO4BuPuJ2yVH"><path d="M4 6h16M4 12h16M4 18h10" data-page-node-id="6VBXIaik7IahCphqX54g30"/></svg>记录明细（<span id="txnMonthLabel" data-page-node-id="EAwIzXTKrjb4QQQcEnDRHU"></span>）</h3>
-        <div class="row" style="margin-bottom:12px;" data-page-node-id="jmErhOdPYcMo6Bxrbn55iF"><div class="field" style="flex:0 0 90px;" data-page-node-id="TtnoaXjXHZszWFK5fAaCuk"><label data-page-node-id="Uac7YEZIfN8AioPETsDDOE">年份</label><select id="txnYear" data-page-node-id="fPilVFUjvoa9EtnUhGXCOV"></select></div><div class="field" style="flex:0 0 90px;" data-page-node-id="NUOU6MwYFxAdQGGpkRimc5"><label data-page-node-id="qNtpOsCaXIrOEboi2HMTZF">月份</label><select id="txnMonth" data-page-node-id="1glVZp1jbuAyamm6TVS9JJ"></select></div><button class="btn" id="btnExportMonth" style="align-self:center;flex:0 0 auto;" title="导出当前选中月份的账单 CSV">导出本月</button><span id="txnSum" style="margin-left:auto;align-self:center;font-size:13px;color:var(--muted);flex:0 0 auto;" data-page-node-id="OyK3JqPVqrWXb84iHkNDta"></span></div>
+        <div class="row fin-filter" style="margin-bottom:12px;" data-page-node-id="jmErhOdPYcMo6Bxrbn55iF"><div class="field" style="flex:0 0 90px;" data-page-node-id="TtnoaXjXHZszWFK5fAaCuk"><label data-page-node-id="Uac7YEZIfN8AioPETsDDOE">年份</label><select id="txnYear" data-page-node-id="fPilVFUjvoa9EtnUhGXCOV"></select></div><div class="field" style="flex:0 0 90px;" data-page-node-id="NUOU6MwYFxAdQGGpkRimc5"><label data-page-node-id="qNtpOsCaXIrOEboi2HMTZF">月份</label><select id="txnMonth" data-page-node-id="1glVZp1jbuAyamm6TVS9JJ"></select></div><button class="btn" id="btnRangeStat" style="flex:0 0 auto;" title="统计某一天或某一段时间的花费">日期统计</button><button class="btn" id="btnExportMonth" style="flex:0 0 auto;" title="导出当前选中月份或日期区间的账单 CSV">导出本月</button><span id="txnSum" style="margin-left:auto;font-size:13px;color:var(--muted);flex:0 0 auto;" data-page-node-id="OyK3JqPVqrWXb84iHkNDta"></span></div>
+        <div id="rangePanel" style="display:none;margin:0 0 14px;padding:14px;background:var(--bg);border-radius:12px;">
+          <div class="row fin-filter" style="margin-bottom:12px;">
+            <div class="field" style="flex:0 0 170px;"><label>起始日期</label><input type="date" id="rangeFrom"></div>
+            <div class="field" style="flex:0 0 170px;"><label>结束日期</label><input type="date" id="rangeTo"></div>
+            <button class="btn" id="rangeToday" style="flex:0 0 auto;" title="只看今天">只看今天</button>
+            <button class="btn" id="rangeMonth" style="flex:0 0 auto;" title="看当前选中月份整月">看整月</button>
+            <span id="rangeHint" style="margin-left:auto;color:var(--muted);font-size:13px;flex:0 0 auto;">下方明细已按该区间筛选</span>
+          </div>
+          <div class="range-stats" id="rangeStats"></div>
+          <div class="range-cats" id="rangeCats"></div>
+        </div>
         <div id="txnBox" data-page-node-id="VYG37WHaeQoThSCMBVKjGh"></div>
       </div>
       <div class="card full" data-page-node-id="f5ctjaZs3FwGUk2gRYIBV8">
@@ -3453,14 +3479,29 @@ function deleteTxn(id){
   if(store[m]){store[m][t.cat]=(+store[m][t.cat]||0)-(+t.amount);if((+store[m][t.cat]||0)<=0)delete store[m][t.cat];}
   delMark('txns',t.id);S.txns.splice(i,1);persist();renderFin();
 }
+/* v2.69：日期范围统计——「日期统计」面板展开时，明细/导出按起止日期区间筛选 */
+var rangeMode=false;
+function rangeBounds(){
+  if(!rangeMode)return null;
+  var f=document.getElementById('rangeFrom').value,t=document.getElementById('rangeTo').value;
+  if(f&&t&&f>t){document.getElementById('rangeFrom').value=t;document.getElementById('rangeTo').value=f;var x=f;f=t;t=x;}
+  return {from:f||'0000-00-00',to:t||'9999-99-99',fromRaw:f,toRaw:t};
+}
+function rangeLabel(rb){
+  if(!rb.fromRaw&&!rb.toRaw)return '指定日期';
+  if(rb.fromRaw===rb.toRaw)return rb.fromRaw;
+  return (rb.fromRaw||'最早')+' ~ '+(rb.toRaw||'最新');
+}
 function renderTxns(){
-  var month=txnVal();if(!month)return;
-  document.getElementById('txnMonthLabel').textContent=month;
-  var list=S.txns.filter(function(t){return t.date.slice(0,7)===month;}).sort(function(a,b){return a.date<b.date?1:-1;});
+  var rb=rangeBounds(),month=txnVal(),from,to,label;
+  if(rb){from=rb.from;to=rb.to;label=rangeLabel(rb);}
+  else{if(!month)return;from=month+'-01';to=month+'-31';label=month;}
+  document.getElementById('txnMonthLabel').textContent=label;
+  var list=S.txns.filter(function(t){var d=t.date||'';return d>=from&&d<=to;}).sort(function(a,b){return a.date<b.date?1:-1;});
   var expSum=0,incSum=0;list.forEach(function(t){if(t.type==='inc')incSum+=+t.amount;else expSum+=+t.amount;});
   document.getElementById('txnSum').textContent='共 '+list.length+' 笔 · 支出 ¥'+expSum.toFixed(0)+' · 收入 ¥'+incSum.toFixed(0);
   var box=document.getElementById('txnBox');
-  if(!list.length){box.innerHTML='<div class="empty">该月暂无记录，去左侧「记每日花销」添加</div>';return;}
+  if(!list.length){box.innerHTML='<div class="empty">'+(rb?'该区间':'该月')+'暂无记录，去左侧「记每日花销」添加</div>';return;}
   box.innerHTML='<div class="txn-list">'+list.map(function(t){
     if(t.id===editingTxnId)return editRowHtml(t);
     var isInc=t.type==='inc';
@@ -3468,6 +3509,33 @@ function renderTxns(){
     var catCell=catChip(mj,mj).replace('class="cat-chip"','class="cat-chip txn-cat"')+(sb?catChip(mj,sb).replace('class="cat-chip"','class="cat-chip txn-sub"'):'<span class="txn-sub"></span>');
     return '<div class="txn" title="'+esc(t.note||'')+(t.d?'（来自设备'+devShort(t.d)+'）':'')+'"><div class="txn-main"><span class="txn-date">'+t.date.slice(5)+'</span>'+catCell+(isInc?'<span class="txn-type inc">收入</span>':'<span class="txn-type exp">支出</span>')+'<span class="txn-note">'+esc(t.note||'')+'</span><span class="txn-amt '+(isInc?'in':'out')+'">¥'+(+t.amount).toFixed(2)+'</span></div><div class="txn-right"><button class="edit" data-edtxn="'+t.id+'" title="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button><button class="del" data-deltxn="'+t.id+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div></div>';
   }).join('')+'</div>';
+}
+/* v2.69：区间统计卡（支出/收入/结余/笔数）+ 按大类支出分布 */
+function renderRangeStat(){
+  var rb=rangeBounds();if(!rb)return;
+  var list=S.txns.filter(function(t){var d=t.date||'';return d>=rb.from&&d<=rb.to;});
+  var exp=0,inc=0,cats={};
+  list.forEach(function(t){
+    var a=+t.amount||0;
+    if(t.type==='inc')inc+=a;
+    else{exp+=a;var mj=majorOf(t.cat)||'其他';cats[mj]=(cats[mj]||0)+a;}
+  });
+  document.getElementById('rangeStats').innerHTML=
+    '<div class="range-stat"><b class="out">¥'+exp.toFixed(2)+'</b><span>区间支出</span></div>'+
+    '<div class="range-stat"><b class="in">¥'+inc.toFixed(2)+'</b><span>区间收入</span></div>'+
+    '<div class="range-stat"><b>¥'+(inc-exp).toFixed(2)+'</b><span>结余</span></div>'+
+    '<div class="range-stat"><b>'+list.length+'</b><span>笔数</span></div>';
+  var keys=Object.keys(cats).sort(function(a,b){return cats[b]-cats[a];});
+  document.getElementById('rangeCats').innerHTML=keys.length
+    ? keys.map(function(k){return '<span class="range-cat">'+catChip(k,k)+'<b>¥'+cats[k].toFixed(2)+'</b></span>';}).join('')
+    : '<span class="range-hint" style="margin:0;">该区间暂无支出</span>';
+  document.getElementById('rangeHint').textContent='下方明细已按 '+rangeLabel(rb)+' 筛选';
+}
+function setRangeMonth(){
+  var m=txnVal();if(!m)return;
+  document.getElementById('rangeFrom').value=m+'-01';
+  document.getElementById('rangeTo').value=m+'-31';
+  renderRangeStat();renderTxns();
 }
 var editingTxnId=null;
 function uniqCats(){var seen={},out=[];S.txns.forEach(function(t){if(t.cat&&!seen[t.cat]){seen[t.cat]=1;out.push(t.cat);}});return out;}
@@ -3511,9 +3579,21 @@ function saveEdit(id){
 }
 document.getElementById('spendYear').addEventListener('change',function(){spendState.y=this.value;catDrill.major=null;renderFinCat(spendVal());});
 document.getElementById('spendMonth').addEventListener('change',function(){spendState.m=this.value;catDrill.major=null;renderFinCat(spendVal());});
-document.getElementById('txnYear').addEventListener('change',function(){txnState.y=this.value;renderTxns();});
-document.getElementById('txnMonth').addEventListener('change',function(){txnState.m=this.value;renderTxns();});
-document.getElementById('btnExportMonth').addEventListener('click',exportMonthCSV);
+document.getElementById('txnYear').addEventListener('change',function(){txnState.y=this.value;if(rangeMode)setRangeMonth();else renderTxns();});
+document.getElementById('txnMonth').addEventListener('change',function(){txnState.m=this.value;if(rangeMode)setRangeMonth();else renderTxns();});
+document.getElementById('btnExportMonth').addEventListener('click',function(){exportMonthCSV();});
+/* v2.69：日期统计面板开关与快捷筛选 */
+document.getElementById('btnRangeStat').addEventListener('click',function(){
+  rangeMode=!rangeMode;
+  document.getElementById('rangePanel').style.display=rangeMode?'block':'none';
+  this.textContent=rangeMode?'收起统计':'日期统计';
+  document.getElementById('btnExportMonth').textContent=rangeMode?'导出该区间':'导出本月';
+  if(rangeMode){var t=todayStr();document.getElementById('rangeFrom').value=t;document.getElementById('rangeTo').value=t;renderRangeStat();}
+  renderTxns();
+});
+['rangeFrom','rangeTo'].forEach(function(id){document.getElementById(id).addEventListener('change',function(){renderRangeStat();renderTxns();});});
+document.getElementById('rangeToday').addEventListener('click',function(){var t=todayStr();document.getElementById('rangeFrom').value=t;document.getElementById('rangeTo').value=t;renderRangeStat();renderTxns();});
+document.getElementById('rangeMonth').addEventListener('click',setRangeMonth);
 document.getElementById('txnBox').addEventListener('click',function(e){
   var b=e.target.closest('[data-deltxn]');if(b){deleteTxn(b.dataset.deltxn);return;}
   var ed=e.target.closest('[data-edtxn]');if(ed){editingTxnId=ed.dataset.edtxn;renderTxns();return;}
@@ -3818,9 +3898,12 @@ function doExport(){
 }
 /* v2.63：按月导出账单 CSV——按当前「记录明细」选中的年月导出，列：日期/类型/大类/子类/金额/备注 */
 function exportMonthCSV(){
-  var month=txnVal();
-  var list=S.txns.filter(function(t){return (t.date||'').slice(0,7)===month;}).sort(function(a,b){return a.date<b.date?-1:(a.date>b.date?1:0);});
-  if(!list.length){toast('该月（'+month+'）暂无账单可导出');return;}
+  var month=txnVal(),rb=rangeBounds();
+  var from=rb?rb.from:(month?month+'-01':''),to=rb?rb.to:(month?month+'-31':'');
+  var label=rb?rangeLabel(rb):month;
+  if(!from){toast('请先选择月份或日期区间');return;}
+  var list=S.txns.filter(function(t){var d=t.date||'';return d>=from&&d<=to;}).sort(function(a,b){return a.date<b.date?-1:(a.date>b.date?1:0);});
+  if(!list.length){toast('该'+(rb?'区间':'月')+'（'+label+'）暂无账单可导出');return;}
   function csvCell(v){var s=String(v==null?'':v).replace(/"/g,'""');return '"'+s+'"';}
   var rows=[['日期','类型','大类','子类','金额(¥)','备注'].map(csvCell).join(',')];
   list.forEach(function(t){
@@ -3829,15 +3912,16 @@ function exportMonthCSV(){
     rows.push([t.date,(t.type==='inc'?'收入':'支出'),major,sub,(+t.amount).toFixed(2),(t.note||'')].map(csvCell).join(','));
   });
   var csv='\ufeff'+rows.join('\r\n');   /* BOM 让 Excel 正确识别中文 */
-  var fname='全能生活台-账单-'+month.replace('-','')+'.csv';
+  var tag=label.replace(/\s*~\s*/g,'_').replace(/-/g,'');
+  var fname='全能生活台-账单-'+tag+'.csv';
   var blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
   var shareOK=false;
   try{
     if(isMobileDevice()&&navigator.share&&navigator.canShare&&typeof File==='function'){
       var file=new File([csv],fname,{type:'text/csv'});
       if(navigator.canShare({files:[file]})){
-        navigator.share({files:[file],title:'账单 '+month,text:fname})
-          .then(function(){toast('✅ 已送出 '+month+' 账单，选「存储到文件」即存进「文件」App');})
+        navigator.share({files:[file],title:'账单 '+label,text:fname})
+          .then(function(){toast('✅ 已送出 '+label+' 账单，选「存储到文件」即存进「文件」App');})
           .catch(function(err){if(!err||err.name!=='AbortError')fallbackDownload(blob,fname);});
         shareOK=true;
       }
@@ -3957,7 +4041,7 @@ function switchTab(name){
 document.querySelectorAll('.sidebar button.nav').forEach(function(b){if(!b.dataset.tab)return;b.onclick=function(){switchTab(b.dataset.tab);};});
 function renderAll(){rebuildCatColors();renderOverview();renderTasks();renderFit();renderFun();renderFin();renderRest();renderGoal();renderFakao();renderEng();renderFakaoCheckin();renderCalendar();renderWxDate();renderNotes();}
 /* 版本号：每次发布改动后在此 +0.1，便于核对 Chrome 是否为最新版 */
-var APP_VER='2.68';
+var APP_VER='2.69';
 var _av=document.getElementById('appVer');if(_av)_av.textContent='v'+APP_VER;
 /* 清理已弃用的习惯打卡旧数据（v1.28 起不再使用，仅清孤立 key，不影响任何功能） */
 try{localStorage.removeItem('wb_hab_habits');localStorage.removeItem('wb_hab_seeded');}catch(e){}
